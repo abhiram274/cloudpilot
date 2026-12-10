@@ -65,9 +65,10 @@ jobs:
           terraform validate
 
       - name: Ansible Syntax Check
+        working-directory: ansible
         run: |
           pip install ansible-core
           ansible-galaxy collection install community.general
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.ini.example ansible/playbooks/site.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.ini.example ansible/playbooks/deploy.yml
-          ansible-playbook --syntax-check -i ansible/inventory/hosts.ini.example ansible/playbooks/rollback.yml
+          ansible-playbook --syntax-check -i inventory/hosts.ini.example playbooks/site.yml
+          ansible-playbook --syntax-check -i inventory/hosts.ini.example playbooks/deploy.yml
+          ansible-playbook --syntax-check -i inventory/hosts.ini.example playbooks/rollback.yml

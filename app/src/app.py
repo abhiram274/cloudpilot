@@ -6,9 +6,16 @@ for automated deployment verification and infrastructure monitoring.
 
 import os
 import time
-from datetime import datetime, timezone
-from flask import Flask, jsonify, request, Response
-from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
+from datetime import UTC, datetime
+
+from flask import Flask, Response, jsonify, request
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
 
 START_TIME = time.time()
 
@@ -74,7 +81,7 @@ def create_app(test_config=None):
                 "version": app.config["APP_VERSION"],
                 "environment": app.config["ENVIRONMENT"],
                 "status": "running",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": datetime.now(UTC).isoformat(),
             }
         ), 200
 
