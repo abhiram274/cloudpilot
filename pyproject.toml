@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudpilot-cli"
+version = "0.1.0"
+description = "Lightweight CLI to provision AWS infrastructure, deploy Dockerized apps, verify health, and roll back."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+cloudpilot = "cli.main:main"
+
+[tool.setuptools.packages.find]
+include = ["cli*"]

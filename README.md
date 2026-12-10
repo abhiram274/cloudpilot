@@ -117,6 +117,41 @@ CloudPilot/
 
 ---
 
+## CloudPilot CLI (`cloudpilot`)
+
+Install the lightweight, zero-dependency Python CLI directly from this repository so any developer can initialize, provision, deploy, inspect status, view logs, and roll back from any terminal:
+
+```bash
+pip install -e .
+cloudpilot --help
+```
+
+Common commands:
+```bash
+# 1. Initialize cloudpilot.json in any project directory
+cloudpilot init --name my-app --host 52.202.220.47 --image ghcr.io/your-org/your-app
+
+# 2. Check live /health, /ready, and /api/info endpoints
+cloudpilot status
+
+# 3. Provision or destroy AWS infrastructure (wraps Terraform)
+cloudpilot provision --apply
+
+# 4. Bootstrap EC2 host (wraps Ansible)
+cloudpilot bootstrap
+
+# 5. Deploy a new image tag with health check + auto-rollback
+cloudpilot deploy --tag v1.2.0
+
+# 6. Roll back to previous healthy tag
+cloudpilot rollback
+
+# 7. Tail container logs on EC2
+cloudpilot logs --tail 50
+```
+
+---
+
 ## Quick Start
 
 ### 1. Run Locally with Docker Compose

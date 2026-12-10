@@ -26,11 +26,14 @@ jobs:
           pip install ruff
 
       - name: Lint Python code
-        run: ruff check app/src app/tests
+        run: ruff check app/src app/tests cli
 
-      - name: Run pytest
+      - name: Run app pytest
         working-directory: app
         run: pytest -v tests
+
+      - name: Run CLI tests
+        run: python -m unittest discover -s cli/tests -v
 
   docker-build-check:
     name: Docker Build & Hadolint
