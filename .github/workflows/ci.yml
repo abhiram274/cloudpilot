@@ -29,7 +29,8 @@ jobs:
         run: ruff check app/src app/tests
 
       - name: Run pytest
-        run: pytest -v app/tests
+        working-directory: app
+        run: pytest -v tests
 
   docker-build-check:
     name: Docker Build & Hadolint
