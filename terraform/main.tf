@@ -2,6 +2,28 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
+data "aws_ec2_instance_types" "free_tier" {
+  filter {
+    name   = "free-tier-eligible"
+    values = ["true"]
+  }
+
+  filter {
+    name   = "processor-info.supported-architecture"
+    values = ["x86_64"]
+  }
+}
+
+locals {
+  free_tier_types = data.aws_ec2_instance_types.free_tier.instance_types
+  selected_instance_type = (
+    var.instance_type != "auto" ? var.instance_type :
+    contains(local.free_tier_types, "t3.micro") ? "t3.micro" :
+    contains(local.free_tier_types, "t2.micro") ? "t2.micro" :
+    local.free_tier_types[0]
+  )
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -133,7 +155,7 @@ resource "aws_key_pair" "deployer" {
 # --- EC2 Instance (AWS Free Tier) ---
 resource "aws_instance" "app_server" {
   ami                         = data.aws_ami.ubuntu.id
-  instance_type               = var.instance_type
+  instance_type               = local.selected_instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.app_server.id]
   key_name                    = aws_key_pair.deployer.key_name

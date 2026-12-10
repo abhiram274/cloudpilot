@@ -29,9 +29,9 @@ variable "public_subnet_cidr" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type (t2.micro or t3.micro for AWS Free Tier)"
+  description = "EC2 instance type ('auto' selects a Free Tier eligible x86_64 type in your region/account)"
   type        = string
-  default     = "t2.micro"
+  default     = "auto"
 }
 
 variable "root_volume_size" {

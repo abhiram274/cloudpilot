@@ -1,7 +1,7 @@
 aws_region               = "us-east-1"
 project_name             = "cloudpilot"
 environment              = "prod"
-instance_type            = "t2.micro"
+instance_type            = "auto"
 root_volume_size         = 20
 ssh_public_key_path      = "~/.ssh/id_rsa.pub"
 ssh_private_key_path     = "~/.ssh/id_rsa"
