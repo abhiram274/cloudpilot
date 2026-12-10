@@ -1,6 +1,37 @@
 # CloudPilot — Automated Infrastructure & Deployment Platform
 
-CloudPilot is an end-to-end DevOps automation platform that provisions AWS Free Tier infrastructure with **Terraform**, configures Linux hosts with **Ansible**, packages and runs containerized workloads with **Docker**, automates testing, builds, and deployments via **GitHub Actions**, and monitors service and host health with **Prometheus** and **Grafana**—complete with automated **health checks and rollback**.
+CloudPilot is an end-to-end DevOps automation platform and CLI (`cloudpilot`) that provisions AWS Free Tier infrastructure with **Terraform**, configures Linux hosts with **Ansible**, packages and runs containerized workloads with **Docker**, automates testing, builds, and deployments via **GitHub Actions**, and monitors service and host health with **Prometheus** and **Grafana**—complete with automated **health checks and rollback**.
+
+> **Detailed Documentation:** See [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) for a complete, deep-dive technical guide covering every component, workflow, and operational detail.
+
+---
+
+## 1. What Is This Project?
+CloudPilot is an **Automated Infrastructure & Deployment Platform** bundled with an installable Python CLI (`cloudpilot`). It combines Infrastructure as Code (Terraform), Configuration Management (Ansible), Containerization (Docker), CI/CD (GitHub Actions + GHCR), Observability (Prometheus + Grafana), and Automated Rollback into a single, repeatable workflow.
+
+## 2. Why Was It Developed?
+Developers and small teams waste significant time manually provisioning cloud servers, configuring Linux firewalls and runtimes over SSH, deploying containers by hand, and diagnosing broken releases without monitoring or quick rollback. CloudPilot eliminates those manual steps by turning server provisioning, configuration, deployment, health verification, and recovery into automated, version-controlled code.
+
+## 3. For What Purpose Can It Be Used?
+- **Automated Deployment Pipeline:** Take a containerized web service from `git push` to a live, health-checked AWS EC2 production host.
+- **Reusable Starter Template ("Golden Path"):** Fork or clone this repository and swap `app/` for any Dockerized microservice to immediately inherit Terraform, Ansible, CI/CD, Prometheus/Grafana monitoring, and auto-rollback.
+- **Lightweight Deployment CLI (`cloudpilot`):** Install `cloudpilot` on any machine to initialize project configs (`init`), provision AWS (`provision`), bootstrap servers (`bootstrap`), deploy tags (`deploy`), check live health (`status`), tail logs (`logs`), and roll back (`rollback`).
+- **DevOps / Cloud Engineering Showcase:** Demonstrates end-to-end production automation on AWS Free Tier.
+
+## 4. How Others Can Use It
+1. **Use the `cloudpilot` CLI against any host/repo:**
+   ```bash
+   git clone https://github.com/abhiram274/cloudpilot.git
+   cd cloudpilot
+   pip install -e .
+   cloudpilot init --name my-service --host <EC2_PUBLIC_IP> --image <YOUR_IMAGE>
+   cloudpilot status
+   ```
+2. **Fork & Deploy Your Own App via GitHub Actions:**
+   - Fork this repository and replace `app/` with your own Dockerized application (exposing `/health`, `/ready`, and optionally `/metrics`).
+   - Add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `EC2_SSH_PUBLIC_KEY`, `EC2_SSH_KEY`, and `EC2_USER=ubuntu` in **GitHub → Settings → Secrets and variables → Actions**.
+   - Run **Terraform IaC (`apply`)** → save the output IP as `EC2_HOST` → run **CD (`bootstrap`)**.
+   - Every future push to `main` will automatically test, build, scan, deploy, and verify health.
 
 ---
 
