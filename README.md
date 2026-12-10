@@ -4,6 +4,42 @@ CloudPilot is an end-to-end DevOps automation platform that provisions AWS Free 
 
 ---
 
+## Project Overview (STAR Pattern)
+
+- **Situation:** Developers and small teams often spend hours manually clicking through cloud consoles to create servers, SSHing in to install runtimes and firewalls, copying code by hand, and struggling to detect or recover from broken deployments.
+- **Task:** Build a repeatable, zero-manual-setup infrastructure and deployment platform on AWS Free Tier that automates server provisioning, OS configuration, containerization, CI/CD, observability, and safe rollbacks.
+- **Action:**
+  - Defined cloud networking, security groups, SSH keys, and Free Tier EC2 instances as code using **Terraform**.
+  - Automated Ubuntu host hardening (UFW firewall), Docker installation, monitoring setup, and app deployment using **Ansible** roles and playbooks.
+  - Packaged a Python Flask microservice (with `/health`, `/ready`, and `/metrics` endpoints) into a multi-stage, non-root **Docker** container.
+  - Built **GitHub Actions** pipelines for linting/testing (`ci.yml`), Terraform IaC (`terraform.yml`), and GHCR image builds, Trivy vulnerability scans, SSH deployments, and manual/automatic rollbacks (`cd.yml`).
+  - Deployed **Prometheus**, **Node Exporter**, **cAdvisor**, and **Grafana** with pre-provisioned dashboards and alert rules for real-time visibility.
+- **Result:** A single `git push` or workflow trigger takes code from commit to a verified, monitored production deployment on AWS EC2—with automated `/health` + `/ready` checks and instant rollback to the last known healthy image tag if a release fails.
+
+---
+
+## Tech Stack & End-to-End Flow
+
+| Technology | Role in CloudPilot | Why It's Used |
+| :--- | :--- | :--- |
+| **AWS EC2 / VPC (Free Tier)** | Cloud compute & networking | Hosts the live production workloads inside an isolated VPC with Security Group rules and a static Elastic IP. |
+| **Terraform** | Infrastructure as Code (IaC) | Provisions the VPC, subnet, internet gateway, security group, key pair, and EC2 instance reproducibly from code. |
+| **Ansible** | Configuration Management | Bootstraps the fresh Ubuntu EC2 host (UFW firewall, Docker Engine, Compose, monitoring configs, deploy scripts) without manual SSH setup. |
+| **Docker & Docker Compose** | Containerization & Orchestration | Packages the Flask API consistently (multi-stage non-root image) and runs the app alongside Prometheus, Grafana, Node Exporter, and cAdvisor. |
+| **GitHub Actions & GHCR** | CI/CD & Container Registry | Runs unit tests (`pytest`), linters (`ruff`, `hadolint`), IaC validation, Trivy security scans, pushes tagged images to GHCR, and triggers EC2 deploys/rollbacks. |
+| **Linux (Ubuntu) + Bash** | Host OS & Deployment Scripts | Runs `deploy.sh`, `healthcheck.sh`, and `rollback.sh` to track `.deploy_history`, verify `/health` + `/ready`, and revert failed releases. |
+| **Prometheus + Exporters** | Metrics & Alerting | Scrapes app metrics (`/metrics`), host CPU/RAM/disk (`node-exporter`), and container metrics (`cadvisor`), evaluating alert rules. |
+| **Grafana** | Observability Dashboards | Auto-provisions Prometheus as a datasource and visualizes request rate, P95 latency, availability, CPU, and memory. |
+
+### How They Work Together (Flow)
+1. **Provision (`Terraform`):** `terraform.yml` creates the AWS VPC, Security Group, Key Pair, Elastic IP, and Free Tier EC2 instance.
+2. **Bootstrap (`Ansible` + `Docker`):** `cd.yml` (`bootstrap`) builds/pushes the Docker image to GHCR, then runs Ansible (`site.yml`) on EC2 to install Docker, configure UFW, start Prometheus/Grafana/Node Exporter/cAdvisor, and run `deploy.sh`.
+3. **Continuous Integration (`GitHub Actions`):** Every push/PR runs `ci.yml` (`ruff`, `pytest`, `hadolint`, `docker build`, `terraform validate`, `ansible-playbook --syntax-check`).
+4. **Continuous Deployment & Rollback (`GitHub Actions` + `Bash`):** Pushing to `main` builds a new tagged image (`<git_sha>`), scans it with Trivy, and SSHs into EC2 to run `deploy.sh`, which records the previous tag, starts the new container, probes `/health` and `/ready`, and automatically runs `rollback.sh` if checks fail.
+5. **Monitor (`Prometheus` + `Grafana`):** Prometheus continuously scrapes `/metrics`, Node Exporter, and cAdvisor, feeding live dashboards and alerts in Grafana.
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -42,9 +78,8 @@ CloudPilot/
 │   └── terraform.yml         # Terraform plan on PR, apply/destroy via workflow_dispatch
 ├── ansible/
 │   ├── ansible.cfg
-│   ├── group_vars/cloudpilot_servers.yml
-│   ├── inventory/hosts.ini.example
 │   ├── playbooks/
+│   │   ├── group_vars/cloudpilot_servers.yml
 │   │   ├── site.yml          # Full host bootstrap (common, docker, monitoring, app)
 │   │   ├── deploy.yml        # Application deployment with health check & auto-rollback
 │   │   └── rollback.yml      # Dedicated rollback playbook
