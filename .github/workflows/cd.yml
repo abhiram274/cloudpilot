@@ -1,0 +1,152 @@
+name: CD - Build, Deploy & Rollback
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "scripts/**"
+      - "docker-compose.yml"
+      - ".github/workflows/cd.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Deployment action to perform"
+        required: true
+        default: "deploy"
+        type: choice
+        options:
+          - deploy
+          - bootstrap
+          - rollback
+      image_tag:
+        description: "Image tag to deploy or roll back to (leave blank for auto on rollback)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    name: Build, Scan & Push Image
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.action == 'deploy' || inputs.action == 'bootstrap' }}
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: meta
+        run: |
+          TAG="${{ inputs.image_tag }}"
+          if [[ -z "$TAG" ]]; then
+            TAG="${GITHUB_SHA::7}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.tag }}
+            GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      - name: Run Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}"
+          format: "table"
+          exit-code: "0"
+          severity: "CRITICAL,HIGH"
+
+  bootstrap-ec2:
+    name: Bootstrap EC2 with Ansible
+    needs: build-and-push
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'bootstrap' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: pip install ansible-core
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Run Ansible site.yml
+        working-directory: ansible
+        env:
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD || 'cloudpilot-admin' }}
+        run: |
+          cat > /tmp/hosts.ini <<EOF
+          [cloudpilot_servers]
+          cloudpilot-host ansible_host=${{ secrets.EC2_HOST }} ansible_user=${{ secrets.EC2_USER }} ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+          [cloudpilot_servers:vars]
+          ansible_python_interpreter=/usr/bin/python3
+          cloudpilot_env=prod
+          EOF
+          ansible-playbook -i /tmp/hosts.ini \
+            -e "cloudpilot_app_image=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" \
+            -e "cloudpilot_app_tag=${{ needs.build-and-push.outputs.image_tag }}" \
+            playbooks/site.yml
+
+  deploy-ec2:
+    name: Deploy to AWS EC2
+    needs: build-and-push
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.action == 'deploy' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy via SSH with health check & auto-rollback
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            export CLOUDPILOT_DIR="/opt/cloudpilot"
+            export APP_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+            "${CLOUDPILOT_DIR}/scripts/deploy.sh" "${{ needs.build-and-push.outputs.image_tag }}"
+
+  rollback-ec2:
+    name: Manual Rollback on AWS EC2
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'rollback' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Execute rollback via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            export CLOUDPILOT_DIR="/opt/cloudpilot"
+            export APP_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+            "${CLOUDPILOT_DIR}/scripts/rollback.sh" "${{ inputs.image_tag }}"

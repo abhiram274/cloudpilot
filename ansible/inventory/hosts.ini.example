@@ -1,0 +1,6 @@
+[cloudpilot_servers]
+cloudpilot-host ansible_host=YOUR_EC2_PUBLIC_IP ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+[cloudpilot_servers:vars]
+ansible_python_interpreter=/usr/bin/python3
+cloudpilot_env=prod

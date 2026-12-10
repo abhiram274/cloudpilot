@@ -1,0 +1,10 @@
+---
+- name: Provision and configure CloudPilot infrastructure
+  hosts: cloudpilot_servers
+  become: true
+
+  roles:
+    - common
+    - docker
+    - monitoring
+    - app

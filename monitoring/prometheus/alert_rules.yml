@@ -1,0 +1,52 @@
+groups:
+  - name: cloudpilot_alerts
+    rules:
+      - alert: CloudPilotAppDown
+        expr: up{job="cloudpilot-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CloudPilot API is unreachable"
+          description: "Prometheus cannot scrape cloudpilot-app for over 1 minute."
+
+      - alert: CloudPilotAppNotReady
+        expr: cloudpilot_app_ready == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CloudPilot API reporting not ready"
+          description: "The readiness gauge cloudpilot_app_ready has been 0 for over 1 minute."
+
+      - alert: HighHttpErrorRate
+        expr: |
+          (
+            sum(rate(cloudpilot_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(cloudpilot_http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate on CloudPilot API"
+          description: "More than 5% of HTTP requests returned 5xx over the last 5 minutes."
+
+      - alert: HighHostMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High EC2 host memory usage"
+          description: "Host memory utilization has exceeded 85% for 5 minutes."
+
+      - alert: HighHostCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High EC2 host CPU usage"
+          description: "Host CPU utilization has exceeded 85% for 5 minutes."

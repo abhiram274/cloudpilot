@@ -1,0 +1,45 @@
+---
+- name: Update apt cache and install baseline packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+      - jq
+      - ufw
+      - unattended-upgrades
+    state: present
+
+- name: Ensure CloudPilot directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+  loop:
+    - "{{ cloudpilot_base_dir }}"
+    - "{{ cloudpilot_base_dir }}/scripts"
+    - "{{ cloudpilot_base_dir }}/monitoring"
+
+- name: Configure UFW firewall rules
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "80"
+    - "8000"
+    - "3000"
+    - "9090"
+
+- name: Enable UFW with default deny incoming
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

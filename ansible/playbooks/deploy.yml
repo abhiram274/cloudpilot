@@ -1,0 +1,7 @@
+---
+- name: Deploy CloudPilot application with health checks and auto-rollback
+  hosts: cloudpilot_servers
+  become: true
+
+  roles:
+    - app

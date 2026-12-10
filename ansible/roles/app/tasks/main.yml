@@ -1,0 +1,38 @@
+---
+- name: Copy docker-compose.yml to server
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../docker-compose.yml"
+    dest: "{{ cloudpilot_base_dir }}/docker-compose.yml"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+
+- name: Copy deployment, healthcheck, and rollback scripts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/"
+    dest: "{{ cloudpilot_base_dir }}/scripts/"
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+
+- name: Start monitoring stack (Prometheus, Grafana, Node Exporter, cAdvisor)
+  ansible.builtin.command:
+    cmd: docker compose --env-file .env.monitoring up -d prometheus grafana node-exporter cadvisor
+    chdir: "{{ cloudpilot_base_dir }}"
+  become_user: ubuntu
+  changed_when: true
+
+- name: Run deployment with automated health check and rollback
+  ansible.builtin.command:
+    cmd: "{{ cloudpilot_base_dir }}/scripts/deploy.sh {{ cloudpilot_app_tag }}"
+  environment:
+    CLOUDPILOT_DIR: "{{ cloudpilot_base_dir }}"
+    APP_IMAGE: "{{ cloudpilot_app_image }}"
+    ENVIRONMENT: "{{ cloudpilot_env | default('prod') }}"
+  become_user: ubuntu
+  register: deploy_output
+  changed_when: true
+
+- name: Show deployment result
+  ansible.builtin.debug:
+    var: deploy_output.stdout_lines

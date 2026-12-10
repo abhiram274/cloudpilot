@@ -1,0 +1,1 @@
+"""CloudPilot sample microservice package."""

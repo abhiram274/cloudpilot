@@ -1,0 +1,18 @@
+---
+- name: Rollback CloudPilot application to previous healthy version
+  hosts: cloudpilot_servers
+  become: true
+
+  tasks:
+    - name: Execute rollback script
+      ansible.builtin.command:
+        cmd: "{{ cloudpilot_base_dir }}/scripts/rollback.sh {{ target_tag | default('') }}"
+      environment:
+        CLOUDPILOT_DIR: "{{ cloudpilot_base_dir }}"
+        APP_IMAGE: "{{ cloudpilot_app_image }}"
+      register: rollback_result
+      changed_when: true
+
+    - name: Display rollback output
+      ansible.builtin.debug:
+        var: rollback_result.stdout_lines
