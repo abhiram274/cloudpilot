@@ -24,8 +24,11 @@
 
 - name: Start monitoring stack (Prometheus, Grafana, Node Exporter, cAdvisor)
   ansible.builtin.command:
-    cmd: docker compose --env-file .env.monitoring up -d prometheus grafana node-exporter cadvisor
+    cmd: docker compose --env-file .env.monitoring up -d --no-deps prometheus grafana node-exporter cadvisor
     chdir: "{{ cloudpilot_base_dir }}"
+  environment:
+    APP_IMAGE: "{{ cloudpilot_app_image }}"
+    APP_TAG: "{{ cloudpilot_app_tag }}"
   changed_when: true
 
 - name: Run deployment with automated health check and rollback
