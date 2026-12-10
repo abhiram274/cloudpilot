@@ -44,3 +44,10 @@
 - name: Show deployment result
   ansible.builtin.debug:
     var: deploy_output.stdout_lines
+
+- name: Ensure CloudPilot directory is owned by ubuntu for CI/CD deploys
+  ansible.builtin.file:
+    path: "{{ cloudpilot_base_dir }}"
+    owner: ubuntu
+    group: ubuntu
+    recurse: true
