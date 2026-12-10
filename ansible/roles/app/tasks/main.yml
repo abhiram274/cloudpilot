@@ -15,11 +15,17 @@
     group: ubuntu
     mode: "0755"
 
+- name: Log in to GHCR on EC2 if credentials are provided
+  ansible.builtin.shell: |
+    echo "{{ ghcr_token }}" | docker login ghcr.io -u "{{ ghcr_user }}" --password-stdin
+  when: ghcr_token is defined and ghcr_token | length > 0
+  no_log: true
+  changed_when: false
+
 - name: Start monitoring stack (Prometheus, Grafana, Node Exporter, cAdvisor)
   ansible.builtin.command:
     cmd: docker compose --env-file .env.monitoring up -d prometheus grafana node-exporter cadvisor
     chdir: "{{ cloudpilot_base_dir }}"
-  become_user: ubuntu
   changed_when: true
 
 - name: Run deployment with automated health check and rollback
@@ -29,7 +35,6 @@
     CLOUDPILOT_DIR: "{{ cloudpilot_base_dir }}"
     APP_IMAGE: "{{ cloudpilot_app_image }}"
     ENVIRONMENT: "{{ cloudpilot_env | default('prod') }}"
-  become_user: ubuntu
   register: deploy_output
   changed_when: true
 

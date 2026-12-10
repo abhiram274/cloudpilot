@@ -25,7 +25,9 @@ export APP_TAG="${TARGET_TAG}"
 export APP_VERSION="${TARGET_TAG}"
 export GIT_SHA="${TARGET_TAG}"
 
-docker compose pull cloudpilot-app || true
+if [[ "${APP_IMAGE}" == */* ]]; then
+  docker compose pull cloudpilot-app
+fi
 docker compose up -d --no-deps --force-recreate cloudpilot-app
 
 if "${SCRIPT_DIR}/healthcheck.sh"; then

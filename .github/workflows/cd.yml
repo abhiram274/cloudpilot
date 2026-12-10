@@ -98,7 +98,7 @@ jobs:
       - name: Configure SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
 
       - name: Run Ansible site.yml
@@ -117,6 +117,8 @@ jobs:
           ansible-playbook -i /tmp/hosts.ini \
             -e "cloudpilot_app_image=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" \
             -e "cloudpilot_app_tag=${{ needs.build-and-push.outputs.image_tag }}" \
+            -e "ghcr_user=${{ github.actor }}" \
+            -e "ghcr_token=${{ secrets.GITHUB_TOKEN }}" \
             playbooks/site.yml
 
   deploy-ec2:
@@ -137,6 +139,11 @@ jobs:
             set -euo pipefail
             export CLOUDPILOT_DIR="/opt/cloudpilot"
             export APP_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+            if [[ ! -x "${CLOUDPILOT_DIR}/scripts/deploy.sh" ]]; then
+              echo "ERROR: ${CLOUDPILOT_DIR}/scripts/deploy.sh not found. Run workflow_dispatch with action=bootstrap first." >&2
+              exit 1
+            fi
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             "${CLOUDPILOT_DIR}/scripts/deploy.sh" "${{ needs.build-and-push.outputs.image_tag }}"
 
   rollback-ec2:
@@ -154,4 +161,5 @@ jobs:
             set -euo pipefail
             export CLOUDPILOT_DIR="/opt/cloudpilot"
             export APP_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
             "${CLOUDPILOT_DIR}/scripts/rollback.sh" "${{ inputs.image_tag }}"

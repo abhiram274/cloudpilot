@@ -22,8 +22,10 @@ export APP_TAG="${NEW_TAG}"
 export APP_VERSION="${NEW_TAG}"
 export GIT_SHA="${NEW_TAG}"
 
-# Pull target image if using a remote registry; ignore failure for local-only builds
-docker compose pull cloudpilot-app || true
+# Pull target image when using a remote registry (e.g. ghcr.io/...)
+if [[ "${APP_IMAGE}" == */* ]]; then
+  docker compose pull cloudpilot-app
+fi
 docker compose up -d --no-deps --force-recreate cloudpilot-app
 
 if "${SCRIPT_DIR}/healthcheck.sh"; then
