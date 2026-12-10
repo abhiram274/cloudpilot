@@ -106,7 +106,7 @@ jobs:
         env:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD || 'cloudpilot-admin' }}
         run: |
-          cat > /tmp/hosts.ini <<EOF
+          cat > inventory/hosts.ini <<EOF
           [cloudpilot_servers]
           cloudpilot-host ansible_host=${{ secrets.EC2_HOST }} ansible_user=${{ secrets.EC2_USER }} ansible_ssh_private_key_file=~/.ssh/id_rsa
 
@@ -114,7 +114,7 @@ jobs:
           ansible_python_interpreter=/usr/bin/python3
           cloudpilot_env=prod
           EOF
-          ansible-playbook -i /tmp/hosts.ini \
+          ansible-playbook -i inventory/hosts.ini \
             -e "cloudpilot_app_image=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" \
             -e "cloudpilot_app_tag=${{ needs.build-and-push.outputs.image_tag }}" \
             -e "ghcr_user=${{ github.actor }}" \
