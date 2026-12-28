@@ -16,8 +16,10 @@ class TestCloudPilotCLI(unittest.TestCase):
     def test_init_creates_config_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_path = Path(tmpdir)
-            with patch("cli.main.Path.cwd", return_value=tmp_path):
-                with patch("cli.config.Path.cwd", return_value=tmp_path):
+            with (
+                patch("cli.main.Path.cwd", return_value=tmp_path),
+                patch("cli.config.Path.cwd", return_value=tmp_path),
+            ):
                     rc = main(["init", "--name", "demo-api", "--host", "1.2.3.4"])
                     self.assertEqual(rc, 0)
                     cfg_file = tmp_path / "cloudpilot.json"
@@ -57,8 +59,10 @@ class TestCloudPilotCLI(unittest.TestCase):
                 cfg_path,
             )
             loaded = load_config(cfg_path)
-            with patch("cli.main.load_config", return_value=loaded):
-                with patch("cli.main.subprocess.run", return_value=mock_proc) as run_mock:
+            with (
+                patch("cli.main.load_config", return_value=loaded),
+                patch("cli.main.subprocess.run", return_value=mock_proc) as run_mock,
+            ):
                     rc = main(["deploy", "--tag", "v1.2.3"])
                     self.assertEqual(rc, 0)
                     called_cmd = run_mock.call_args[0][0]

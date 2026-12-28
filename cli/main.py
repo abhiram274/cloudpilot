@@ -6,8 +6,8 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from cli import __version__
 from cli.config import DEFAULT_CONFIG_NAME, default_config, load_config, save_config
@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def _run(cmd: list[str], cwd: Path | None = None) -> int:
     """Execute a subprocess command and stream output."""
     print(f"[cloudpilot] $ {' '.join(cmd)}")
-    result = subprocess.run(cmd, cwd=cwd)
+    result = subprocess.run(cmd, check=False, cwd=cwd)
     return result.returncode
 
 
